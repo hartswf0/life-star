@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LIFE-STAR // MANIFEST</title>
+    <style>
+        :root {
+            --bg-color: #050a05;
+            --text-color: #00ff00;
+            --dim-color: #004400;
+            --highlight: #ccffcc;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1 {
+            border-bottom: 2px solid var(--text-color);
+            padding-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .file-list {
+            list-style: none;
+            padding: 0;
+            margin-top: 20px;
+        }
+
+        .file-item {
+            margin-bottom: 10px;
+            border: 1px solid var(--dim-color);
+            padding: 10px;
+            transition: background 0.2s, color 0.2s;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .file-item:hover {
+            background-color: var(--dim-color);
+            color: var(--highlight);
+            border-color: var(--text-color);
+        }
+
+        .file-link {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+            width: 100%;
+        }
+
+        .back-link {
+            display: block;
+            margin-top: 30px;
+            color: var(--dim-color);
+            text-decoration: none;
+            border: 1px dashed var(--dim-color);
+            padding: 10px;
+            text-align: center;
+        }
+
+        .back-link:hover {
+            color: var(--text-color);
+            border-color: var(--text-color);
+        }
+
+        /* Scanline effect */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>> LIFE-STAR // DATA</h1>
+
+    <ul class="file-list">
+        <!-- 1-10 Files -->
+        <li class="file-item"><a href="1.html" class="file-link">FILE 01</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="2.html" class="file-link">FILE 02</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="3.html" class="file-link">FILE 03</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="4.html" class="file-link">FILE 04</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="5.html" class="file-link">FILE 05</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="6.html" class="file-link">FILE 06</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="7.html" class="file-link">FILE 07</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="8.html" class="file-link">FILE 08</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="9.html" class="file-link">FILE 09</a> <span>[EMPTY]</span></li>
+        <li class="file-item"><a href="10.html" class="file-link">FILE 10</a> <span>[EMPTY]</span></li>
+    </ul>
+
+    <a href="../index.html" class="back-link">
+        << RETURN TO RADAR</a>
+
+            <div class="scanlines"></div>
+
+</body>
+
+</html>

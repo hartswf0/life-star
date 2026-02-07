@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aladdin Life-Star | Dymaxion V13</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #000;
+            touch-action: none;
+            font-family: 'Share Tech Mono', monospace;
+            user-select: none;
+            color: #fff;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        /* Tactical HUD */
+        .hud-glass {
+            background: rgba(0, 5, 10, 0.4);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .t-label {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .t-data {
+            font-size: 15px;
+            color: #fff;
+        }
+
+        #stats-float {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 50px;
+        }
+
+        .stat-line {
+            border-left: 2px solid rgba(255, 255, 255, 0.1);
+            padding-left: 10px;
+        }
+
+        #footer {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 40px;
+            pointer-events: auto;
+            padding-bottom: 20px;
+        }
+
+        .joy-circle {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: none;
+            position: relative;
+        }
+
+        .joy-nub {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: #fff;
+            position: absolute;
+            pointer-events: none;
+            transition: transform 0.05s linear;
+        }
+
+        #joy-bio .joy-nub {
+            background: #004411;
+            box-shadow: 0 0 15px #006622;
+        }
+
+        #joy-hydro .joy-nub {
+            background: #000522;
+            border: 1px solid #0022ff;
+            box-shadow: 0 0 20px #0011ff;
+        }
+
+        #btn-scope {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            border: 1px solid #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        #btn-scope.active {
+            background: #fff;
+            color: #000;
+            box-shadow: 0 0 25px #fff;
+        }
+
+        .reticle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 40px;
+            height: 40px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            border: 1px solid #fff;
+        }
+
+        .reticle.active {
+            opacity: 0.6;
+            transform: translate(-50%, -50%) scale(1.4);
+        }
+
+        #ret-bio {
+            border-radius: 50%;
+            border-color: #006622;
+        }
+
+        #ret-hydro {
+            border-color: #0022ff;
+            transform: translate(-50%, -50%) rotate(45deg);
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 200;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="scanlines"></div>
+    <div id="ui-layer">
+        <div class="flex justify-between items-start">
+            <div class="hud-glass p-3">
+                <div class="t-label">Orbital Vector</div>
+                <div class="t-data" id="val-coords">0.00 / 0.00</div>
+            </div>
+            <div class="hud-glass p-3 text-right">
+                <div class="t-label">Thermal Stability</div>
+                <div class="t-data text-red-500" id="val-ice">100%</div>
+            </div>
+        </div>
+
+        <div id="stats-float">
+            <div class="stat-line">
+                <div class="t-label">Forest Density</div>
+                <div class="t-data text-emerald-700" id="val-bio">0.0%</div>
+            </div>
+            <div class="stat-line">
+                <div class="t-label">Navy Hydration</div>
+                <div class="t-data text-blue-800" id="val-hydro">0.0%</div>
+            </div>
+        </div>
+
+        <div id="ret-bio" class="reticle"></div>
+        <div id="ret-hydro" class="reticle"></div>
+
+        <div id="footer">
+            <div id="joy-bio" class="joy-circle">
+                <div class="joy-nub"></div><span class="text-[8px] opacity-40">FOREST</span>
+            </div>
+            <div id="btn-scope" class="ctrl-btn">SCOPE</div>
+            <div id="joy-hydro" class="joy-circle">
+                <div class="joy-nub"></div><span class="text-[8px] opacity-40">NAVY</span>
+            </div>
+        </div>
+    </div>
+
+    <script id="vs-sim" type="x-shader/x-vertex">
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+</script>
+
+    <script id="fs-sim" type="x-shader/x-fragment">
+    uniform sampler2D uTexture;
+    uniform sampler2D uWaterMap;
+    uniform vec2 uResolution;
+    uniform vec2 uMouseBio;
+    uniform vec2 uMouseHydro;
+    uniform float uFireBio;
+    uniform float uFireHydro;
+    uniform float uTime;
+    varying vec2 vUv;
+
+    void main() {
+        vec2 uv = vUv;
+        vec2 px = 1.0 / uResolution;
+        vec3 n = vec3(0.0);
+        for(float x=-1.0; x<=1.0; x++){
+            for(float y=-1.0; y<=1.0; y++){
+                if(x==0.0 && y==0.0) continue;
+                vec2 suv = uv + vec2(x, y) * px;
+                if(suv.x > 1.0) suv.x -= 1.0; if(suv.x < 0.0) suv.x += 1.0;
+                if(suv.y > 1.0) suv.y = 2.0 - suv.y; if(suv.y < 0.0) suv.y = -suv.y;
+                n += texture2D(uTexture, suv).rgb;
+            }
+        }
+
+        vec4 curr = texture2D(uTexture, uv);
+        float bio = curr.r; float hydro = curr.g; float threat = curr.b;
+        bool isWater = texture2D(uWaterMap, uv).r > 0.15;
+
+        // --- BALANCED GROWTH PHYSICS ---
+        if(!isWater) {
+            // Bio: Restricted (Forest Logic - harder to grow)
+            if(bio > 0.1) { if(n.r < 1.8 || n.r > 3.2) bio *= 0.92; }
+            else if(n.r > 2.8 && n.r < 3.1) bio = 1.0;
+        } else {
+            // Hydro: Buffed (Fluid Seepage Logic - easier to grow)
+            if(hydro > 0.1) { if(n.g < 0.8) hydro *= 0.98; else hydro = 1.0; }
+            else if(n.g > 1.2) hydro = 1.0;
+            bio = 0.0;
+        }
+
+        // Pulse Strike Emission
+        if(uFireBio > 0.5 && distance(uv, uMouseBio) < 0.008) { if(!isWater) bio = 1.0; threat = 0.0; }
+        if(uFireHydro > 0.5 && distance(uv, uMouseHydro) < 0.008) { if(isWater) hydro = 1.0; threat = 0.0; }
+
+        // Entropy
+        if(fract(sin(dot(uv, vec2(12.9, 78.2))) * 437.5 + uTime) > 0.99996) threat = 1.0;
+        if(threat > 0.1) { bio *= 0.8; hydro *= 0.9; }
+
+        gl_FragColor = vec4(bio, hydro, threat, 1.0);
+    }
+</script>
+
+    <script>
+        const width = window.innerWidth, height = window.innerHeight;
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000002);
+        const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 1000);
+        camera.position.set(0, 0, 18);
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        // --- GPGPU ---
+        const SIM_RES = 1024;
+        const simScene = new THREE.Scene(), simCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        let rtA = new THREE.WebGLRenderTarget(SIM_RES, SIM_RES, { type: THREE.FloatType });
+        let rtB = new THREE.WebGLRenderTarget(SIM_RES, SIM_RES, { type: THREE.FloatType });
+
+        const texLoader = new THREE.TextureLoader();
+        const waterMap = texLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_specular_2048.jpg');
+
+        const simMat = new THREE.ShaderMaterial({
+            vertexShader: document.getElementById('vs-sim').textContent,
+            fragmentShader: document.getElementById('fs-sim').textContent,
+            uniforms: {
+                uTexture: { value: null }, uWaterMap: { value: waterMap }, uResolution: { value: new THREE.Vector2(SIM_RES, SIM_RES) },
+                uMouseBio: { value: new THREE.Vector2(0, 0) }, uMouseHydro: { value: new THREE.Vector2(0, 0) },
+                uFireBio: { value: 0 }, uFireHydro: { value: 0 }, uTime: { value: 0 }
+            }
+        });
+        simScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), simMat));
+
+        // --- PLANET (Dymaxion V13) ---
+        const planetMat = new THREE.MeshStandardMaterial({
+            map: texLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_atmos_2048.jpg'),
+            roughness: 0.9, metalness: 0.1
+        });
+
+        planetMat.onBeforeCompile = (sh) => {
+            sh.uniforms.uSim = { value: null };
+            sh.uniforms.uTime = { value: 0 };
+            sh.fragmentShader = `
+            uniform sampler2D uSim;
+            uniform float uTime;
+            float nanoGrid(vec2 uv, float res) {
+                vec2 g = fract(uv * res);
+                return step(0.97, g.x) + step(0.97, g.y);
+            }
+        ` + sh.fragmentShader;
+            sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `
+            vec2 qUv = floor(vUv * 512.0) / 512.0;
+            vec4 sim = texture2D(uSim, qUv);
+            float mask = nanoGrid(vUv, 512.0);
+            
+            // Forest Green & Midnight Navy
+            vec3 bioCol = sim.r * vec3(0.0, 0.3, 0.05) * 8.0; 
+            vec3 hydCol = sim.g * vec3(0.0, 0.01, 0.4) * 12.0;
+            vec3 thrCol = sim.b * vec3(1.0, 0.0, 0.0) * 10.0;
+
+            totalEmissiveRadiance += (bioCol + hydCol + thrCol) * (1.0 - mask * 0.4);
+        `);
+            planetMat.userData.shader = sh;
+        };
+
+        const planet = new THREE.Mesh(new THREE.IcosahedronGeometry(6, 6), planetMat);
+        scene.add(planet);
+
+        // Subtle Tactical Grid
+        scene.add(new THREE.Mesh(new THREE.IcosahedronGeometry(6.04, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.03 })));
+
+        // --- LIFE STAR BEAMS ---
+        const beamRig = new THREE.Group(); camera.add(beamRig);
+        function createPulseBeam(col) {
+            const group = new THREE.Group();
+            const core = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            const sheath = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.1, 1, 12, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending }));
+            core.rotation.x = sheath.rotation.x = Math.PI / 2;
+            core.position.z = sheath.position.z = -0.5;
+            group.add(core, sheath); beamRig.add(group);
+            return { group, core, sheath };
+        }
+        const bioBeam = createPulseBeam(0x00ff66), hydroBeam = createPulseBeam(0x0022ff);
+        bioBeam.group.position.set(-1.2, -0.8, -2.5); hydroBeam.group.position.set(1.2, -0.8, -2.5);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.1));
+        const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(5, 5, 5); scene.add(sun);
+
+        // --- INPUT ---
+        const ray = new THREE.Raycaster();
+        const input = { bio: { act: false, id: null, x: 0, y: 0, tx: 0, ty: 0 }, hydro: { act: false, id: null, x: 0, y: 0, tx: 0, ty: 0 }, scoped: false };
+
+        window.addEventListener('pointerdown', e => {
+            const joy = e.target.closest('.joy-circle');
+            const scope = e.target.closest('#btn-scope');
+            if (scope) { input.scoped = !input.scoped; scope.classList.toggle('active'); return; }
+            const k = joy?.id === 'joy-bio' || input.bio.id === e.pointerId ? 'bio' : joy?.id === 'joy-hydro' || input.hydro.id === e.pointerId ? 'hydro' : null;
+            if (!k) return;
+            input[k].act = true; input[k].id = e.pointerId;
+            document.getElementById(`ret-${k}`).classList.add('active');
+        });
+
+        window.addEventListener('pointermove', e => {
+            ['bio', 'hydro'].forEach(k => {
+                const s = input[k]; if (s.act && s.id === e.pointerId) {
+                    const rect = document.getElementById(`joy-${k}`).getBoundingClientRect();
+                    s.tx = (e.clientX - (rect.left + rect.width / 2)) / 45;
+                    s.ty = (e.clientY - (rect.top + rect.height / 2)) / 45;
+                    if (navigator.vibrate) navigator.vibrate(2);
+                }
+            });
+        });
+
+        const release = (id) => ['bio', 'hydro'].forEach(k => {
+            if (input[k].id === id) {
+                input[k].act = false; input[k].id = null; input[k].tx = input[k].ty = 0;
+                document.getElementById(`ret-${k}`).classList.remove('active');
+            }
+        });
+        window.addEventListener('pointerup', e => release(e.pointerId));
+
+        // --- LOOP ---
+        let frame = 0; const pix = new Float32Array(SIM_RES * SIM_RES * 4);
+        function animate() {
+            requestAnimationFrame(animate); frame++; controls.update();
+            const src = frame % 2 === 0 ? rtA : rtB, dst = frame % 2 === 0 ? rtB : rtA;
+            simMat.uniforms.uTexture.value = src.texture;
+            simMat.uniforms.uTime.value = frame * 0.01;
+            if (planetMat.userData.shader) planetMat.userData.shader.uniforms.uTime.value = frame * 0.01;
+
+            const targetFov = input.scoped ? 15 : 40;
+            camera.fov += (targetFov - camera.fov) * 0.1; camera.updateProjectionMatrix();
+            controls.rotateSpeed = input.scoped ? 0.2 : 1.0;
+
+            ['bio', 'hydro'].forEach(k => {
+                const s = input[k], beam = k === 'bio' ? bioBeam : hydroBeam;
+                s.x += (s.tx - s.x) * 0.2; s.y += (s.ty - s.y) * 0.2;
+                document.getElementById(`joy-${k}`).querySelector('.joy-nub').style.transform = `translate(calc(-50% + ${s.x * 40}px), calc(-50% + ${s.y * 40}px))`;
+
+                if (s.act) {
+                    simMat.uniforms[k === 'bio' ? 'uFireBio' : 'uFireHydro'].value = 1;
+                    ray.setFromCamera(new THREE.Vector2(s.x * 0.5, -s.y * 0.5), camera);
+                    const hits = ray.intersectObject(planet);
+                    if (hits.length > 0) {
+                        const h = hits[0];
+                        simMat.uniforms[k === 'bio' ? 'uMouseBio' : 'uMouseHydro'].value.copy(h.uv);
+                        beam.group.scale.y = beamRig.worldToLocal(h.point.clone()).length();
+                        beam.group.lookAt(h.point);
+                        beam.sheath.material.opacity = 0.8 + 0.2 * Math.sin(frame * 0.5);
+                        if (navigator.vibrate && frame % 12 === 0) navigator.vibrate(15);
+                        document.getElementById('val-coords').innerText = `${(h.uv.y * 180 - 90).toFixed(2)} / ${(h.uv.x * 360 - 180).toFixed(2)}`;
+                    }
+                } else { simMat.uniforms[k === 'bio' ? 'uFireBio' : 'uFireHydro'].value = 0; beam.sheath.material.opacity = 0; }
+            });
+
+            renderer.setRenderTarget(dst); renderer.render(simScene, simCam); renderer.setRenderTarget(null);
+            if (planetMat.userData.shader) planetMat.userData.shader.uniforms.uSim.value = dst.texture;
+            renderer.render(scene, camera);
+
+            if (frame % 60 === 0) {
+                renderer.readRenderTargetPixels(dst, 0, 0, SIM_RES, SIM_RES, pix);
+                let b = 0, h = 0, t = 0; for (let i = 0; i < pix.length; i += 1024) { if (pix[i] > 0.5) b++; if (pix[i + 1] > 0.5) h++; if (pix[i + 2] > 0.5) t++; }
+                document.getElementById('val-bio').innerText = (b / 40).toFixed(1) + "%";
+                document.getElementById('val-hydro').innerText = (h / 50).toFixed(1) + "%";
+                document.getElementById('val-ice').innerText = Math.max(0, 100 - t / 2).toFixed(0) + "%";
+            }
+        }
+        animate();
+        window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(width, height); });
+    </script>
+</body>
+
+</html>

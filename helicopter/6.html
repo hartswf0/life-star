@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trout-Flow 53: Ecological Kinetic</title>
+    <style>
+        :root {
+            --p-neon: #00ffcc;
+            --s-neon: #bc13fe;
+            --accent: #ffff00;
+            --danger: #ff0033;
+            --bg: #000208;
+            --glass: rgba(0, 5, 15, 0.96);
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            overflow: hidden;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            touch-action: none;
+            user-select: none;
+            color: #fff;
+        }
+
+        #ui-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        canvas {
+            display: block;
+            background: #000;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* HUD Panels */
+        .hud-panel {
+            position: absolute;
+            background: var(--glass);
+            padding: 22px;
+            border: 1px solid rgba(0, 255, 204, 0.15);
+            backdrop-filter: blur(40px);
+            font-size: 11px;
+            box-shadow: 0 15px 60px rgba(0, 0, 0, 1);
+        }
+
+        #hud-left {
+            top: 30px;
+            left: 30px;
+            width: 280px;
+            border-left: 8px solid var(--p-neon);
+        }
+
+        #hud-right {
+            top: 30px;
+            right: 30px;
+            width: 280px;
+            text-align: right;
+            border-right: 8px solid var(--s-neon);
+        }
+
+        /* Tactical Controls */
+        .ctrl-area {
+            pointer-events: auto;
+            position: absolute;
+        }
+
+        #ctrl-left {
+            bottom: 50px;
+            left: 50px;
+            width: 90px;
+            height: 400px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            display: flex;
+            align-items: flex-end;
+        }
+
+        #collective-fill {
+            width: 100%;
+            background: linear-gradient(to top, var(--p-neon), var(--s-neon));
+            height: 38%;
+            box-shadow: 0 0 50px var(--p-neon);
+            transition: height 0.05s;
+        }
+
+        #ctrl-right {
+            bottom: 50px;
+            right: 50px;
+            width: 240px;
+            height: 240px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #dial-outer {
+            position: absolute;
+            inset: 0;
+            border: 4px solid rgba(255, 255, 255, 0.05);
+            border-radius: 50%;
+        }
+
+        #dial-inner {
+            position: absolute;
+            inset: 32%;
+            border: 2px solid var(--s-neon);
+            border-radius: 50%;
+            opacity: 0.2;
+        }
+
+        #cyclic-knob {
+            width: 75px;
+            height: 75px;
+            background: #fff;
+            border-radius: 50%;
+            opacity: 0.1;
+            box-shadow: 0 0 60px #fff;
+        }
+
+        #splash {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 1s;
+        }
+
+        .btn-launch {
+            margin-top: 50px;
+            padding: 25px 140px;
+            background: transparent;
+            color: var(--p-neon);
+            border: 2px solid var(--p-neon);
+            letter-spacing: 25px;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 20px;
+            font-weight: 100;
+        }
+
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .label {
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .val {
+            font-weight: bold;
+            color: #fff;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="splash">
+        <h1 style="color:var(--p-neon); letter-spacing:30px; font-weight:100; text-align: center;">TROUT-FLOW 53</h1>
+        <p style="color:rgba(255,255,255,0.4); font-size:10px; letter-spacing:12px; margin-top:10px;">ECOLOGICAL KINETIC
+            • UNIFIED SYNC</p>
+        <button class="btn-launch" onclick="commence()">Commence</button>
+    </div>
+
+    <div id="ui-layer">
+        <div id="hud-left" class="hud-panel">
+            <div class="stat"><span class="label">STREAM_DEPTH</span><span id="ui-alt" class="val">0.0 M</span></div>
+            <div class="stat"><span class="label">CURRENT</span><span id="ui-cur" class="val">4.8 KN</span></div>
+            <div class="stat"><span class="label">BIOME</span><span id="ui-bio" class="val"
+                    style="color:var(--p-neon)">ECO_STREAM</span></div>
+        </div>
+
+        <div id="hud-right" class="hud-panel">
+            <div class="stat"><span class="label">LOAD_G</span><span id="ui-g" class="val">1.00</span></div>
+            <div class="stat"><span class="label">TRAIL_SYNC</span><span class="val"
+                    style="color:var(--p-neon)">ABSOLUTE</span></div>
+            <div class="stat"><span class="label">STATUS</span><span class="val"
+                    style="color:var(--p-neon)">SWIMMING</span></div>
+        </div>
+
+        <div id="ctrl-left" class="ctrl-area">
+            <div id="collective-fill"></div>
+        </div>
+
+        <div id="ctrl-right" class="ctrl-area">
+            <div id="dial-outer"></div>
+            <div id="dial-inner"></div>
+            <div id="cyclic-knob"></div>
+        </div>
+    </div>
+
+    <canvas id="main-canvas"></canvas>
+
+    <script>
+        /**
+         * AMBIENT STREAM AUDIO
+         */
+        const AudioSys = {
+            ctx: null, nodes: [], filter: null, initialized: false,
+            init() {
+                if (this.initialized) return;
+                try {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    this.filter = this.ctx.createBiquadFilter();
+                    this.filter.type = 'lowpass'; this.filter.frequency.value = 800;
+                    this.filter.connect(this.ctx.destination);
+                    [1, 1.25, 1.5, 2.0].forEach(r => {
+                        const o = this.ctx.createOscillator();
+                        const g = this.ctx.createGain();
+                        o.type = 'sine'; o.frequency.value = 32 * r;
+                        g.gain.value = 0; o.connect(g); g.connect(this.filter);
+                        o.start(); this.nodes.push({ o, g, base: 32 * r });
+                    });
+                    this.initialized = true;
+                } catch (e) { }
+            },
+            update(power, speed) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                this.nodes.forEach(n => {
+                    n.o.frequency.setTargetAtTime(n.base + (power * 120) + (speed * 0.05), now, 0.4);
+                    n.g.gain.setTargetAtTime(0.04 + (power * 0.02), now, 0.2);
+                });
+            }
+        };
+
+        const canvas = document.getElementById('main-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const state = {
+            active: false,
+            collective: 0.38, pitch: 0, yaw: 0,
+            targetPitch: 0, targetYaw: 0,
+            vel: { x: 0, y: 0, z: 0 },
+            pos: { x: 0, y: 100, z: 0 },
+            waterLevel: 400, currentStr: 4.8,
+            g: 1.0, score: 0,
+            entities: [], history: [], particles: [], schools: [],
+            touches: {},
+            viewW: 0, viewH: 0,
+            lastSpawnZ: 0,
+            camOffset: { y: 40, z: -180 },
+            frame: 0,
+            // spine: head at 0, tail tip at 15
+            spine: Array.from({ length: 16 }, (_, i) => ({ x: 0, y: 100, z: -i * 2.5 })),
+            spineRadii: [0.6, 1.4, 2.0, 2.3, 2.4, 2.1, 1.8, 1.5, 1.2, 0.9, 0.7, 0.5, 0.3, 0.2, 2.8, 2.5]
+        };
+
+        function resize() {
+            state.viewW = canvas.width = window.innerWidth;
+            state.viewH = canvas.height = window.innerHeight;
+        }
+
+        function spawnChunk(startZ) {
+            const sectorSize = 5000;
+            for (let i = 0; i < 30; i++) {
+                const z = startZ + Math.random() * sectorSize;
+                const x = (Math.random() - 0.5) * 10000;
+                const type = Math.random() > 0.5 ? 'ROCK' : 'COLUMN';
+                state.entities.push({
+                    type, x, y: 0, z,
+                    w: type === 'COLUMN' ? 200 + Math.random() * 400 : 80 + Math.random() * 120,
+                    h: type === 'COLUMN' ? 400 + Math.random() * 800 : 2000 + Math.random() * 4000,
+                    glow: type === 'COLUMN' ? '#bc13fe' : '#00ffcc'
+                });
+            }
+            // Artificial Schools
+            for (let s = 0; s < 3; s++) {
+                state.schools.push({
+                    x: (Math.random() - 0.5) * 2000, y: 20 + Math.random() * 300, z: startZ + 4000,
+                    count: 12, color: '#00ffcc'
+                });
+            }
+            state.entities.push({ type: 'GATE', x: (Math.random() - 0.5) * 1500, y: 100 + Math.random() * 100, z: startZ + 3000, w: 200 });
+            for (let j = 0; j < 100; j++) {
+                state.particles.push({
+                    x: (Math.random() - 0.5) * 8000, y: Math.random() * state.waterLevel, z: startZ + Math.random() * sectorSize,
+                    size: 1 + Math.random() * 2, opacity: 0.1 + Math.random() * 0.3
+                });
+            }
+        }
+
+        // --- UNIVERSAL RIGID PROJECTOR ---
+        function project(p) {
+            const fov = 750;
+            const camZ = state.pos.z + state.camOffset.z;
+            const camY = state.pos.y + state.camOffset.y;
+            const camX = state.pos.x;
+
+            const dx = p.x - camX;
+            const dy = p.y - camY;
+            const dz = p.z - camZ;
+
+            if (dz < 15) return null;
+            const s = fov / dz;
+            return { x: state.viewW / 2 + dx * s, y: state.viewH / 2 - dy * s, scale: s, depth: dz };
+        }
+
+        function updatePhysics(dt) {
+            if (!state.active) return;
+            state.frame++;
+
+            const isTouching = Object.keys(state.touches).some(id => state.touches[id].x > state.viewW * 0.5);
+            if (!isTouching) {
+                state.targetPitch = lerp(state.targetPitch, 0, 0.08);
+                state.targetYaw = lerp(state.targetYaw, 0, 0.08);
+                state.vel.x *= 0.96; state.vel.z *= 0.96;
+            }
+
+            state.pitch = lerp(state.pitch, state.targetPitch, 0.1);
+            state.yaw = lerp(state.yaw, state.targetYaw, 0.1);
+
+            const thrust = state.collective * 50.0;
+            const gravity = 9.81;
+            const accX = thrust * Math.sin(state.yaw);
+            const accY = -(thrust * Math.cos(state.pitch) * Math.cos(state.yaw)) + gravity;
+            const accZ = thrust * Math.sin(state.pitch) - state.currentStr; // Physical Drift
+
+            state.vel.x += accX * dt * 7;
+            state.vel.y += accY * dt * 7;
+            state.vel.z += accZ * dt * 7;
+
+            state.vel.x *= 0.998; state.vel.y *= 0.998; state.vel.z *= 0.998;
+
+            state.pos.x += state.vel.x;
+            state.pos.y += -state.vel.y;
+            state.pos.z += state.vel.z;
+
+            if (state.pos.y < 1.0) { state.pos.y = 1.0; state.vel.y = 0; }
+            if (state.pos.y > state.waterLevel) { state.pos.y = state.waterLevel; state.vel.y *= -0.5; }
+            if (state.pos.z > state.lastSpawnZ - 1000) { spawnChunk(state.lastSpawnZ + 5000); state.lastSpawnZ += 5000; }
+
+            // --- VERLET ORGANIC SPINE SOLVER ---
+            state.spine[0].x = state.pos.x;
+            state.spine[0].y = state.pos.y;
+            state.spine[0].z = state.pos.z;
+
+            const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+            const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+
+            for (let i = 1; i < state.spine.length; i++) {
+                const prev = state.spine[i - 1];
+                const curr = state.spine[i];
+
+                const segmentDist = 2.4;
+                const phase = state.frame * 0.15 * (state.collective * 6 + 1.5) - i * 0.6;
+                const wave = Math.sin(phase) * 2.2;
+
+                // Target world position behind previous segment with wave swish
+                let tx = prev.x - (sy * segmentDist) + (cy * wave * 0.3);
+                let tz = prev.z - (cy * segmentDist) + (sy * wave * 0.3);
+                let ty = prev.y + (sp * segmentDist);
+
+                curr.x = lerp(curr.x, tx, 0.4);
+                curr.y = lerp(curr.y, ty, 0.4);
+                curr.z = lerp(curr.z, tz, 0.4);
+            }
+
+            // --- TRAIL ANCHOR (Mathematically welded to last spine node) ---
+            const tailTip = state.spine[15];
+            state.history.push({ x: tailTip.x, y: tailTip.y, z: tailTip.z });
+            if (state.history.length > 300) state.history.shift();
+
+            // Schools Drift
+            state.schools.forEach((s, idx) => {
+                s.z -= state.currentStr * 0.5;
+                if (s.z < state.pos.z - 500) state.schools.splice(idx, 1);
+            });
+
+            // Collision Logic
+            for (let i = state.entities.length - 1; i >= 0; i--) {
+                const e = state.entities[i];
+                const dx = state.pos.x - e.x, dz = state.pos.z - e.z, dSq = dx * dx + dz * dz;
+                if (e.type === 'GATE' && dSq < 8000 && Math.abs(state.pos.y - e.y) < 80) {
+                    state.score++; state.entities.splice(i, 1);
+                    if (window.navigator.vibrate) window.navigator.vibrate(100);
+                } else if (e.type !== 'GATE' && dSq < e.w * e.w && state.pos.y < e.h) {
+                    state.vel.x *= -0.85; state.vel.z *= -0.85;
+                    if (window.navigator.vibrate) window.navigator.vibrate([100, 50, 100]);
+                }
+            }
+
+            state.g = 1.0 + Math.abs(accY) / 9.81;
+            AudioSys.update(state.collective, state.vel.z);
+            updateHUD();
+        }
+
+        function lerp(a, b, t) { return a + (b - a) * t; }
+
+        function draw() {
+            const streamGrad = ctx.createLinearGradient(0, 0, 0, state.viewH);
+            streamGrad.addColorStop(0, '#001a2a'); streamGrad.addColorStop(0.7, '#000812'); streamGrad.addColorStop(1, '#000');
+            ctx.fillStyle = streamGrad; ctx.fillRect(0, 0, state.viewW, state.viewH);
+
+            // --- WATER SURFACE ---
+            const surfP = project({ x: state.pos.x, y: state.waterLevel, z: state.pos.z + 500 });
+            if (surfP) {
+                ctx.fillStyle = 'rgba(0, 255, 204, 0.05)';
+                ctx.fillRect(0, 0, state.viewW, surfP.y);
+                ctx.strokeStyle = 'rgba(0, 255, 204, 0.2)';
+                ctx.beginPath(); ctx.moveTo(0, surfP.y); ctx.lineTo(state.viewW, surfP.y); ctx.stroke();
+            }
+
+            // Grids
+            ctx.strokeStyle = `rgba(188, 19, 254, 0.08)`; ctx.lineWidth = 1;
+            for (let i = -15; i <= 15; i++) {
+                const p1 = project({ x: i * 2000, y: 0, z: state.pos.z - 500 });
+                const p2 = project({ x: i * 2000, y: 0, z: state.pos.z + 20000 });
+                if (p1 && p2) { ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); }
+            }
+
+            // Depth-Sorted World Elements
+            const renderQueue = [
+                ...state.entities.map(e => ({ ...e, sortZ: e.z, proj: project({ x: e.x, y: e.y, z: e.z }) })),
+                ...state.particles.map(p => ({ ...p, type: 'SNOW', sortZ: p.z, proj: project(p) })),
+                ...state.schools.map(s => ({ ...s, type: 'SCHOOL', sortZ: s.z, proj: project(s) })),
+                { type: 'PLAYER', sortZ: state.pos.z }
+            ].filter(e => e.type === 'PLAYER' || e.proj !== null).sort((a, b) => b.sortZ - a.sortZ);
+
+            renderQueue.forEach(e => {
+                if (e.type === 'PLAYER') { renderTrout(); return; }
+
+                const p = e.proj;
+                const alpha = Math.max(0, 1 - (e.sortZ - state.pos.z) / 25000);
+                ctx.globalAlpha = alpha;
+
+                if (e.type === 'GATE') {
+                    ctx.strokeStyle = '#bc13fe'; ctx.lineWidth = 18 * p.scale;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 140 * p.scale, 0, Math.PI * 2);
+                    ctx.shadowBlur = 30 * p.scale; ctx.shadowColor = '#bc13fe'; ctx.stroke();
+                } else if (e.type === 'SNOW') {
+                    ctx.fillStyle = `rgba(255, 255, 255, ${e.opacity})`;
+                    ctx.fillRect(p.x, p.y, e.size, e.size);
+                } else if (e.type === 'SCHOOL') {
+                    for (let i = 0; i < e.count; i++) {
+                        ctx.fillStyle = e.color;
+                        ctx.fillRect(p.x + Math.sin(state.frame * 0.1 + i) * 40, p.y + Math.cos(state.frame * 0.1 + i) * 40, 3 * p.scale, 3 * p.scale);
+                    }
+                } else {
+                    const w = e.w * p.scale, h = e.h * p.scale;
+                    ctx.fillStyle = '#01050a'; ctx.strokeStyle = e.glow; ctx.lineWidth = 1;
+                    ctx.fillRect(p.x - w / 2, p.y - h, w, h); ctx.strokeRect(p.x - w / 2, p.y - h, w, h);
+                }
+                ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+            });
+
+            // --- TRAIL (Fused to Tail Tip) ---
+            if (state.history.length > 2) {
+                ctx.strokeStyle = `rgba(0, 255, 204, 0.7)`; ctx.lineWidth = 6;
+                ctx.shadowBlur = 15; ctx.shadowColor = '#00ffcc';
+                ctx.beginPath();
+                state.history.forEach((pt, i) => {
+                    const pr = project(pt);
+                    if (pr) { if (i === 0) ctx.moveTo(pr.x, pr.y); else ctx.lineTo(pr.x, pr.y); }
+                });
+                ctx.stroke(); ctx.shadowBlur = 0;
+            }
+
+            function renderTrout() {
+                const segProjs = state.spine.map((seg, i) => {
+                    const p = project(seg);
+                    if (p) return { ...p, r: state.spineRadii[i] * p.scale };
+                    return null;
+                });
+
+                for (let i = 0; i < segProjs.length - 1; i++) {
+                    const s1 = segProjs[i], s2 = segProjs[i + 1];
+                    if (!s1 || !s2) continue;
+                    const opacity = 1.0 - (i / segProjs.length) * 0.4;
+                    ctx.fillStyle = `rgba(30, 10, 60, ${opacity})`;
+                    ctx.strokeStyle = `rgba(0, 255, 204, ${opacity})`;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(s1.x - s1.r, s1.y); ctx.lineTo(s2.x - s2.r, s2.y);
+                    ctx.lineTo(s2.x + s2.r, s2.y); ctx.lineTo(s1.x + s1.r, s1.y);
+                    ctx.closePath(); ctx.fill(); ctx.stroke();
+                    if (i === 2) { // Dorsal
+                        ctx.beginPath(); ctx.moveTo(s1.x, s1.y - s1.r);
+                        ctx.lineTo(s1.x, s1.y - s1.r * 2.8);
+                        ctx.lineTo(s2.x, s2.y - s2.r);
+                        ctx.stroke();
+                    }
+                }
+                if (segProjs[0]) {
+                    const h = segProjs[0]; ctx.fillStyle = '#fff';
+                    ctx.beginPath(); ctx.arc(h.x - h.r * 0.6, h.y - h.r * 0.3, 2, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(h.x + h.r * 0.6, h.y - h.r * 0.3, 2, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('ui-alt').innerText = state.pos.y.toFixed(1) + " M";
+            document.getElementById('ui-vel').innerText = (Math.abs(state.vel.z) * 1.94).toFixed(0) + " KN";
+            document.getElementById('ui-g').innerText = state.g.toFixed(2);
+            document.getElementById('collective-fill').style.height = (state.collective * 100) + "%";
+            const ri = document.getElementById('dial-inner');
+            ri.style.transform = `rotate(${state.yaw}rad) scale(${1 + (state.g - 1) * 0.6})`;
+        }
+
+        function commence() {
+            AudioSys.init();
+            if (AudioSys.ctx && AudioSys.ctx.state === 'suspended') AudioSys.ctx.resume();
+            document.getElementById('splash').style.opacity = '0';
+            setTimeout(() => document.getElementById('splash').style.display = 'none', 1000);
+            state.active = true;
+        }
+
+        window.addEventListener('touchstart', e => { for (let t of e.changedTouches) state.touches[t.identifier] = { x: t.clientX, y: t.clientY }; });
+        window.addEventListener('touchmove', e => {
+            if (!state.active) return; e.preventDefault();
+            for (let t of e.changedTouches) {
+                const s = state.touches[t.identifier];
+                if (t.clientX < state.viewW / 3) {
+                    const rect = document.getElementById('ctrl-left').getBoundingClientRect();
+                    state.collective = Math.max(0, Math.min(1, 1 - (t.clientY - rect.top) / rect.height));
+                } else if (t.clientX > state.viewW * 0.5) {
+                    const dx = t.clientX - s.x, dy = t.clientY - s.y;
+                    state.targetYaw = Math.max(-1.5, Math.min(1.5, dx / 150));
+                    state.targetPitch = Math.max(-1.3, Math.min(1.3, -dy / 150));
+                    document.getElementById('cyclic-knob').style.transform = `translate(${dx / 5}px, ${dy / 5}px)`;
+                }
+            }
+        }, { passive: false });
+        window.addEventListener('touchend', e => { for (let t of e.changedTouches) delete state.touches[t.identifier]; document.getElementById('cyclic-knob').style.transform = 'translate(0,0)'; });
+
+        window.onload = () => {
+            resize();
+            spawnChunk(0); // Ensure world exists immediately for visibility
+            function loop() { updatePhysics(1 / 60); draw(); requestAnimationFrame(loop); }
+            loop();
+        };
+        window.addEventListener('resize', resize);
+    </script>
+</body>
+
+</html>

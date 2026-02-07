@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>S.K.Y. // RADAR CONTACT</title>
+    <style>
+        :root {
+            --bg-color: #050a05;
+            --radar-color: #00ff00;
+            --radar-dim: #004400;
+            --text-color: #00ff00;
+            --alert-color: #ff3300;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .radar-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle, #0a140a 0%, #000000 100%);
+        }
+
+        .radar-screen {
+            position: relative;
+            width: 90vmin;
+            height: 90vmin;
+            border-radius: 50%;
+            border: 2px solid var(--radar-color);
+            box-shadow: 0 0 20px var(--radar-dim), inset 0 0 50px var(--radar-dim);
+            background: repeating-radial-gradient(
+                transparent 0,
+                transparent 19%,
+                var(--radar-dim) 20%
+            );
+            overflow: hidden;
+        }
+
+        /* Grid Lines */
+        .grid-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 1px;
+            background: var(--radar-dim);
+            transform-origin: center;
+        }
+        .grid-vertical { transform: rotate(90deg); }
+        .grid-diag-1 { transform: rotate(45deg); }
+        .grid-diag-2 { transform: rotate(135deg); }
+
+        /* The Sweep */
+        .sweep {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(
+                from 0deg,
+                transparent 0deg,
+                rgba(0, 255, 0, 0.1) 60deg,
+                rgba(0, 255, 0, 0.8) 90deg,
+                transparent 91deg
+            );
+            animation: sweep 4s linear infinite;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        @keyframes sweep {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Blips/Targets */
+        .target {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background-color: var(--radar-color);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--radar-color);
+            animation: pulse 2s infinite;
+            z-index: 20;
+            transition: transform 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .target:hover {
+            transform: scale(1.5);
+            background-color: #fff;
+        }
+
+        .target-label {
+            position: absolute;
+            top: -25px;
+            white-space: nowrap;
+            background: rgba(0, 20, 0, 0.8);
+            padding: 2px 5px;
+            border: 1px solid var(--radar-color);
+            font-size: 12px;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 0 0 5px var(--radar-color);
+        }
+
+        .target-id {
+            position: absolute;
+            bottom: -20px;
+            font-size: 10px;
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; box-shadow: 0 0 5px var(--radar-color); }
+            50% { opacity: 0.5; box-shadow: 0 0 2px var(--radar-color); }
+            100% { opacity: 1; box-shadow: 0 0 5px var(--radar-color); }
+        }
+
+        /* Scanlines Overlay */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* UI Overlay */
+        .hud-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+        }
+        .hud-item {
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 600px) {
+            .target { width: 24px; height: 24px; } /* Larger touch targets */
+            .target-label { font-size: 14px; top: -30px; }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="radar-container">
+    <div class="radar-screen">
+        <!-- Grid/Metric Lines -->
+        <div class="grid-line"></div>
+        <div class="grid-line grid-vertical"></div>
+        <div class="grid-line grid-diag-1"></div>
+        <div class="grid-line grid-diag-2"></div>
+
+        <!-- The Radar Sweep -->
+        <div class="sweep"></div>
+
+        <!-- Targets -->
+        <!-- Life Star: Top Right Quadrant -->
+        <div class="target" style="top: 25%; left: 70%;" onclick="location.href='life-star/index.html'">
+            <span class="target-label">LIFE-STAR</span>
+            <span class="target-id">TRK-01</span>
+        </div>
+
+        <!-- Helicopter: Bottom Left Quadrant -->
+        <div class="target" style="top: 65%; left: 25%;" onclick="location.href='helicopter/index.html'">
+            <span class="target-label">HELICOPTER</span>
+            <span class="target-id">TRK-02</span>
+        </div>
+        
+    </div>
+</div>
+
+<div class="hud-overlay">
+    <div class="hud-item">> SYSTEM: ONLINE</div>
+    <div class="hud-item">> RANGE: 500 NM</div>
+    <div class="hud-item">> MODE: SEARCH</div>
+    <div class="hud-item" id="clock">> TIME: 00:00:00</div>
+</div>
+
+<div class="scanlines"></div>
+
+<script>
+    // Simple Clock
+    function updateClock() {
+        const now = new Date();
+        const timeString = now.toLocaleTimeString('en-US', { hour12: false });
+        document.getElementById('clock').innerText = '> TIME: ' + timeString;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+</script>
+
+</body>
+</html>

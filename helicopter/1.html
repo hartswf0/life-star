@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Heli-Flow: Resonant Desktop Pro 29.0</title>
+    <style>
+        :root {
+            --ui-green: #00ffaa;
+            --ui-gold: #ffcc00;
+            --ui-alert: #ff3366;
+            --glass: rgba(0, 5, 3, 0.95);
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            overflow: hidden;
+            font-family: 'Share Tech Mono', monospace;
+            touch-action: none;
+            user-select: none;
+            color: #fff;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: block;
+        }
+
+        #ui-layer {
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #menu-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: radial-gradient(circle at center, #051a15 0%, #000 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.8s ease;
+        }
+
+        .menu-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .biome-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 30px;
+            padding: 0 20px;
+        }
+
+        .biome-card {
+            padding: 18px;
+            border: 1px solid rgba(0, 255, 170, 0.2);
+            cursor: pointer;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            backdrop-filter: blur(15px);
+            transition: all 0.4s ease;
+        }
+
+        .biome-card:hover {
+            border-color: var(--ui-green);
+            background: rgba(0, 255, 170, 0.05);
+        }
+
+        .biome-card.active {
+            border-color: var(--ui-gold);
+            box-shadow: 0 0 30px rgba(255, 204, 0, 0.2);
+        }
+
+        h1 {
+            color: var(--ui-green);
+            margin: 0;
+            font-size: 24px;
+            letter-spacing: 12px;
+            text-transform: uppercase;
+            font-weight: 200;
+            text-shadow: 0 0 20px rgba(0, 255, 170, 0.4);
+        }
+
+        p {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 10px;
+            letter-spacing: 4px;
+            margin-top: 12px;
+        }
+
+        .btn-deploy {
+            margin-top: 50px;
+            padding: 18px 80px;
+            background: transparent;
+            color: var(--ui-gold);
+            font-weight: bold;
+            font-size: 12px;
+            border: 1px solid var(--ui-gold);
+            cursor: pointer;
+            border-radius: 4px;
+            letter-spacing: 6px;
+            transition: all 0.4s;
+        }
+
+        .btn-deploy:hover {
+            background: var(--ui-gold);
+            color: #000;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="game-container">
+        <canvas id="world-canvas"></canvas>
+        <canvas id="ui-layer"></canvas>
+    </div>
+
+    <div id="menu-overlay">
+        <h1>HELI-FLOW 29.0</h1>
+        <p>RESONANT FIELD: WASD + QE DESKTOP COMMAND</p>
+
+        <div class="biome-grid">
+            <div class="biome-card active" onclick="setTheme('URBAN', this)">
+                <div style="font-size: 24px;">🏙️</div>
+                <div style="font-size: 9px; margin-top:5px; letter-spacing: 2px;">NEON METRO</div>
+            </div>
+            <div class="biome-card" onclick="setTheme('DESERT', this)">
+                <div style="font-size: 24px;">🏜️</div>
+                <div style="font-size: 9px; margin-top:5px; letter-spacing: 2px;">SAND SWOOP</div>
+            </div>
+            <div class="biome-card" onclick="setTheme('FOREST', this)">
+                <div style="font-size: 24px;">🌲</div>
+                <div style="font-size: 9px; margin-top:5px; letter-spacing: 2px;">THE GROVE</div>
+            </div>
+            <div class="biome-card" onclick="setTheme('ARCTIC', this)">
+                <div style="font-size: 24px;">🧊</div>
+                <div style="font-size: 9px; margin-top:5px; letter-spacing: 2px;">STILL FROST</div>
+            </div>
+        </div>
+
+        <button class="btn-deploy" onclick="deploy()">ASCEND</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        /**
+         * GENERATIVE SOUND ENGINE - BEGENA PULSE
+         */
+        const AudioSys = {
+            ctx: null, nodes: [], chopper: null,
+            init() {
+                if (this.ctx) return;
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+                [32.7, 49.0, 65.4, 98.0].forEach(f => {
+                    const o = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    const filter = this.ctx.createBiquadFilter();
+                    o.type = 'sine'; o.frequency.value = f;
+                    filter.type = 'lowpass'; filter.frequency.value = 100;
+                    g.gain.value = 0.12;
+                    o.connect(filter); filter.connect(g); g.connect(this.ctx.destination);
+                    o.start();
+                    this.nodes.push({ o, filter, g });
+                });
+
+                this.chopper = this.ctx.createOscillator();
+                this.chopper.type = 'sawtooth';
+                this.chopper.frequency.value = 10;
+                const cf = this.ctx.createBiquadFilter(); cf.type = 'lowpass'; cf.frequency.value = 180;
+                this.cg = this.ctx.createGain(); this.cg.gain.value = 0.08;
+                this.chopper.connect(cf); cf.connect(this.cg); this.cg.connect(this.ctx.destination);
+                this.chopper.start();
+            },
+            update(power, speed, isBoosting) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                this.nodes.forEach(s => s.filter.frequency.setTargetAtTime(100 + (power * 400), now, 0.2));
+                this.chopper.frequency.setTargetAtTime(8 + (speed * 180) + (isBoosting ? 60 : 0), now, 0.1);
+                this.cg.gain.setTargetAtTime(0.06 + (speed * 0.15), now, 0.2);
+            },
+            success() {
+                if (!this.ctx) return;
+                const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+                o.frequency.setValueAtTime(659, this.ctx.currentTime);
+                o.frequency.exponentialRampToValueAtTime(1318, this.ctx.currentTime + 0.1);
+                g.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.8);
+                o.connect(g); g.connect(this.ctx.destination);
+                o.start(); o.stop(this.ctx.currentTime + 0.8);
+            },
+            click(v = 10) { if (navigator.vibrate) navigator.vibrate(v); }
+        };
+
+        const THEMES = {
+            URBAN: { sky: 0x000508, ground: 0x010101, ui: '#00ffaa', fog: 0x000508 },
+            DESERT: { sky: 0x1a1208, ground: 0x120a05, ui: '#ffcc00', fog: 0x1a1208 },
+            FOREST: { sky: 0x010501, ground: 0x010201, ui: '#00ff99', fog: 0x010501 },
+            ARCTIC: { sky: 0x0a1a2a, ground: 0x1a2a3a, ui: '#00ccff', fog: 0x0a1a2a }
+        };
+
+        let currentTheme = 'URBAN';
+        const worldCanvas = document.getElementById('world-canvas');
+        const uiCanvas = document.getElementById('ui-layer');
+        const uiCtx = uiCanvas.getContext('2d');
+
+        const state = {
+            active: false,
+            collective: 0.38,
+            forwardThrust: 0,
+            pitch: 0, roll: 0, yaw: 0,
+            velocity: new THREE.Vector3(),
+            speed: 0, altitude: 0,
+            courseRings: [], touches: {},
+            keys: {}, // Desktop Keyboard State
+            isBoosting: false,
+            // Centered Rigid Camera Architecture
+            camDist: 40,
+            camSmoothPos: new THREE.Vector3(),
+            lastDetentAlt: 0,
+            lastDetentSpeed: 0
+        };
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 80000);
+        const renderer = new THREE.WebGLRenderer({ canvas: worldCanvas, antialias: true });
+
+        const heliGroup = new THREE.Group();
+        const mainRotor = new THREE.Group();
+        const ghostHeli = new THREE.Group();
+
+        // --- 3D RESONANT WEAVE VISUALS ---
+        const pathLineCount = 80;
+        const resonantGeometry = new THREE.BufferGeometry();
+        const resonantPoints = new Float32Array(pathLineCount * 3);
+        resonantGeometry.setAttribute('position', new THREE.BufferAttribute(resonantPoints, 3));
+        const resonantLine = new THREE.Line(resonantGeometry, new THREE.LineBasicMaterial({
+            color: 0x00ffaa, transparent: true, opacity: 0.8, linewidth: 2
+        }));
+
+        // Toroidal Fields (Visible air displacement)
+        const vortexRings = [];
+        const vortexGroup = new THREE.Group();
+        for (let i = 0; i < 8; i++) {
+            const v = new THREE.Mesh(new THREE.TorusGeometry(8, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.2 }));
+            vortexRings.push(v); vortexGroup.add(v);
+        }
+
+        let ground, decorGroup, sunLight, ambientLight;
+
+        function initWorld() {
+            const mat = new THREE.MeshStandardMaterial({
+                color: 0x000000, metalness: 1.0, roughness: 0.05,
+                emissive: 0x00ffaa, emissiveIntensity: 4.5
+            });
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 3.2), mat);
+            const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.05, 4.8), mat); tail.rotation.x = Math.PI / 2; tail.position.set(0, 0.2, 3.8);
+            const bladeMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.85 });
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.01, 12.0), bladeMat);
+            const blade2 = blade.clone(); blade2.rotation.y = Math.PI / 2;
+            mainRotor.add(blade, blade2); mainRotor.position.y = 1.0;
+            heliGroup.add(chassis, tail, mainRotor);
+
+            ghostHeli.add(chassis.clone(), tail.clone());
+            ghostHeli.traverse(c => { if (c.material) c.material = new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.1, wireframe: true }); });
+
+            scene.add(heliGroup, ghostHeli, resonantLine, vortexGroup);
+
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.1); scene.add(ambientLight);
+            sunLight = new THREE.DirectionalLight(0xffffff, 1.2); sunLight.position.set(100, 400, 100); scene.add(sunLight);
+
+            ground = new THREE.Mesh(new THREE.PlaneGeometry(100000, 100000), new THREE.MeshStandardMaterial({ roughness: 1.0 }));
+            ground.rotation.x = -Math.PI / 2; scene.add(ground);
+            decorGroup = new THREE.Group(); scene.add(decorGroup);
+        }
+
+        function populateBiome() {
+            decorGroup.clear();
+            const spread = 15000; const count = 1200;
+            const theme = THEMES[currentTheme];
+            for (let i = 0; i < count; i++) {
+                const x = (Math.random() - 0.5) * spread; const z = (Math.random() - 0.5) * spread;
+                let mesh;
+                if (currentTheme === 'URBAN') {
+                    const h = 50 + Math.random() * 2500;
+                    mesh = new THREE.Mesh(new THREE.BoxGeometry(150, h, 150), new THREE.MeshStandardMaterial({ color: 0x010101, emissive: 0x00ffaa, emissiveIntensity: Math.random() * 1.0 }));
+                    mesh.position.set(x, h / 2, z);
+                } else if (currentTheme === 'DESERT') {
+                    const r = 300 + Math.random() * 1000;
+                    mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 8), new THREE.MeshStandardMaterial({ color: theme.ground }));
+                    mesh.scale.y = 0.03; mesh.position.set(x, -100, z);
+                } else if (currentTheme === 'FOREST') {
+                    const h = 100 + Math.random() * 800;
+                    mesh = new THREE.Group();
+                    const t = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, h), new THREE.MeshStandardMaterial({ color: 0x1a0f05 }));
+                    const l = new THREE.Mesh(new THREE.ConeGeometry(120, h * 0.8, 8), new THREE.MeshStandardMaterial({ color: 0x051a05 }));
+                    l.position.y = h * 0.4; mesh.add(t, l); mesh.position.set(x, h / 2, z);
+                } else {
+                    const h = 150 + Math.random() * 3000;
+                    mesh = new THREE.Mesh(new THREE.ConeGeometry(400, h, 4), new THREE.MeshStandardMaterial({ color: 0xe0f0ff, metalness: 0.9, roughness: 0.05 }));
+                    mesh.position.set(x, h / 2, z);
+                }
+                decorGroup.add(mesh);
+            }
+            state.courseRings.forEach(r => scene.remove(r));
+            state.courseRings = [];
+            let lastPos = new THREE.Vector3(0, 200, 0);
+            for (let i = 0; i < 50; i++) {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(60, 8, 16, 32), new THREE.MeshStandardMaterial({ color: 0x00ffaa, emissive: 0x00ffaa, emissiveIntensity: 6 }));
+                const offset = new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1000, -3500);
+                lastPos.add(offset);
+                ring.position.copy(lastPos);
+                ring.lookAt(lastPos.clone().add(new THREE.Vector3(0, 0, -1)));
+                scene.add(ring);
+                state.courseRings.push(ring);
+            }
+        }
+
+        function setTheme(key, el) {
+            currentTheme = key; const t = THEMES[key];
+            scene.background = new THREE.Color(t.sky);
+            scene.fog = new THREE.Fog(t.fog, 10, 35000);
+            if (ground) ground.material.color.setHex(t.ground);
+            if (el) { document.querySelectorAll('.biome-card').forEach(c => c.classList.remove('active')); el.classList.add('active'); }
+            if (state.active) populateBiome();
+        }
+
+        function deploy() {
+            AudioSys.init(); document.getElementById('menu-overlay').classList.add('menu-hidden');
+            state.active = true; heliGroup.position.set(0, 300, 0); populateBiome();
+            state.camSmoothPos.copy(heliGroup.position).add(new THREE.Vector3(0, 12, 40));
+        }
+
+        function drawHUD() {
+            uiCtx.clearRect(0, 0, uiCanvas.width, uiCanvas.height);
+            const t = THEMES[currentTheme]; const w = uiCanvas.width, h = uiCanvas.height;
+            const isPortrait = h > w;
+            uiCtx.strokeStyle = t.ui; uiCtx.fillStyle = t.ui; uiCtx.shadowBlur = 10; uiCtx.shadowColor = t.ui;
+            uiCtx.lineWidth = 1;
+
+            // ABSOLUTE PERIPHERY FILAMENTS
+            const trackW = 40, trackH = 380;
+            const t1X = isPortrait ? w * 0.05 : 60, t2X = isPortrait ? w * 0.12 : 110;
+            const lY = h - 220;
+
+            uiCtx.globalAlpha = 0.2;
+            uiCtx.strokeRect(t1X - trackW / 2, lY - trackH / 2, trackW, trackH);
+            uiCtx.strokeRect(t2X - trackW / 2, lY - trackH / 2, trackW, trackH);
+            uiCtx.globalAlpha = 0.9;
+            uiCtx.fillRect(t1X - trackW / 2 - 5, (lY + trackH / 2) - (state.collective * trackH) - 10, trackW + 10, 20);
+            uiCtx.fillRect(t2X - trackW / 2 - 5, lY - (state.forwardThrust * (trackH / 2)) - 10, trackW + 10, 20);
+
+            // RIGHT DIAL
+            const rX = isPortrait ? w * 0.95 : w - 100, rY = h - 200, rR = 120;
+            uiCtx.globalAlpha = 0.2;
+            uiCtx.beginPath(); uiCtx.arc(rX, rY, rR, 0, Math.PI * 2); uiCtx.stroke();
+            uiCtx.globalAlpha = 1;
+            const jx = rX + state.roll * 90, jy = rY + state.pitch * 90;
+            uiCtx.beginPath(); uiCtx.arc(jx, jy, 30, 0, Math.PI * 2); uiCtx.stroke();
+
+            // TELEMETRY
+            uiCtx.font = "200 36px monospace"; uiCtx.textAlign = "center";
+            uiCtx.fillText(`${state.altitude.toFixed(0)}M  ${state.speed.toFixed(0)}KN`, w / 2, 80);
+
+            // BOOST NOTIFIER
+            if (state.isBoosting) {
+                uiCtx.fillStyle = '#ffcc00';
+                uiCtx.fillText("TURBO ENGAGED", w / 2, h - 80);
+            }
+
+            uiCtx.shadowBlur = 0;
+        }
+
+        function updatePhysics(dt) {
+            // Integrate Desktop Controls
+            if (state.keys['w']) state.pitch = THREE.MathUtils.lerp(state.pitch, -1.0, 0.1);
+            else if (state.keys['s']) state.pitch = THREE.MathUtils.lerp(state.pitch, 1.0, 0.1);
+            else if (!state.touches['joy']) state.pitch = THREE.MathUtils.lerp(state.pitch, 0, 0.1);
+
+            if (state.keys['a']) state.roll = THREE.MathUtils.lerp(state.roll, -1.0, 0.1);
+            else if (state.keys['d']) state.roll = THREE.MathUtils.lerp(state.roll, 1.0, 0.1);
+            else if (!state.touches['joy']) state.roll = THREE.MathUtils.lerp(state.roll, 0, 0.1);
+
+            if (state.keys['q']) state.yaw = THREE.MathUtils.lerp(state.yaw, -1.0, 0.1);
+            else if (state.keys['e']) state.yaw = THREE.MathUtils.lerp(state.yaw, 1.0, 0.1);
+            else if (!state.touches['joy']) state.yaw = THREE.MathUtils.lerp(state.yaw, 0, 0.1);
+
+            if (state.keys['arrowup']) state.collective = Math.min(1.0, state.collective + 0.01);
+            if (state.keys['arrowdown']) state.collective = Math.max(0.0, state.collective - 0.01);
+
+            state.isBoosting = state.keys['shift'] || state.touches['boost'];
+
+            const gravity = 9.81;
+            const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(heliGroup.quaternion);
+            const speedVal = Math.abs(state.velocity.dot(fwd));
+            const liftBase = state.collective * 165.0;
+            const liftFinal = liftBase * (1.0 + (speedVal * 0.45)) * (1.0 + Math.hypot(state.pitch, state.roll) * 5.5);
+
+            state.velocity.y += (liftFinal - gravity) * dt;
+            const centrifugal = new THREE.Vector3(1, 0, 0).applyQuaternion(heliGroup.quaternion); centrifugal.y = 0;
+            state.velocity.add(centrifugal.multiplyScalar(state.roll * speedVal * 12.0 * dt));
+
+            const boostFactor = state.isBoosting ? 5.5 : 1.0;
+            state.velocity.add(fwd.multiplyScalar((state.forwardThrust * 1250.0 - state.pitch * 950.0) * boostFactor * dt));
+            state.velocity.multiplyScalar(0.997);
+            heliGroup.position.add(state.velocity.clone().multiplyScalar(dt));
+
+            heliGroup.rotation.y -= state.yaw * 15.0 * dt;
+            heliGroup.rotation.x = THREE.MathUtils.lerp(heliGroup.rotation.x, state.pitch * 8.0, 0.15);
+            heliGroup.rotation.z = THREE.MathUtils.lerp(heliGroup.rotation.z, -state.roll * 8.0, 0.15);
+
+            // DETENT HAPTICS
+            if (Math.abs(state.altitude - state.lastDetentAlt) > 20) { AudioSys.click(8); state.lastDetentAlt = state.altitude; }
+            if (Math.abs(state.speed - state.lastDetentSpeed) > 15) { AudioSys.click(5); state.lastDetentSpeed = state.speed; }
+        }
+
+        function updateCamera() {
+            const hPos = heliGroup.position;
+            const hRot = heliGroup.rotation.y;
+
+            // RIGID LOCKED GIMBAL - HORIZON STABLE
+            const targetOffset = new THREE.Vector3(0, 12, state.camDist).applyAxisAngle(new THREE.Vector3(0, 1, 0), hRot);
+            const targetPos = hPos.clone().add(targetOffset);
+
+            state.camSmoothPos.lerp(targetPos, 0.45);
+            camera.position.copy(state.camSmoothPos);
+            camera.lookAt(hPos);
+            camera.up.set(0, 1, 0); // HORIZON LOCK
+
+            camera.fov = 65;
+            camera.updateProjectionMatrix();
+        }
+
+        function updateResonantPaths() {
+            const pp = resonantLine.geometry.attributes.position.array;
+            let tempPos = heliGroup.position.clone(), tempVel = state.velocity.clone();
+            const gravity = 9.81;
+            for (let i = 0; i < pathLineCount; i++) {
+                pp[i * 3] = tempPos.x; pp[i * 3 + 1] = tempPos.y; pp[i * 3 + 2] = tempPos.z;
+                tempVel.y += (state.collective * 165 - gravity) * 0.05;
+                tempPos.add(tempVel.clone().multiplyScalar(0.05));
+
+                if (i % 10 === 0) {
+                    const idx = i / 10;
+                    vortexRings[idx].position.copy(tempPos);
+                    vortexRings[idx].scale.setScalar(1 + Math.sin(Date.now() * 0.005 + idx));
+                    vortexRings[idx].lookAt(tempPos.clone().add(tempVel));
+                }
+            }
+            resonantLine.geometry.attributes.position.needsUpdate = true;
+            ghostHeli.position.copy(tempPos);
+            ghostHeli.rotation.copy(heliGroup.rotation);
+        }
+
+        function update(dt) {
+            if (!state.active) return;
+            updatePhysics(dt);
+            updateCamera();
+            updateResonantPaths();
+
+            state.courseRings.forEach(r => {
+                if (r.visible && heliGroup.position.distanceTo(r.position) < 80) {
+                    r.visible = false;
+                    AudioSys.success(); AudioSys.click(100);
+                }
+            });
+
+            AudioSys.update(state.collective, state.velocity.length() / 800, state.isBoosting);
+            mainRotor.rotation.y += (state.collective * 4000 + (state.isBoosting ? 8000 : 0)) * dt;
+
+            state.altitude = Math.max(0, heliGroup.position.y - 1.0);
+            state.speed = state.velocity.length() * 3.6;
+        }
+
+        let width, height;
+        function resize() {
+            width = window.innerWidth; height = window.innerHeight;
+            uiCanvas.width = width; uiCanvas.height = height;
+            renderer.setSize(width, height);
+            camera.aspect = width / height; camera.updateProjectionMatrix();
+        }
+
+        // DESKTOP KEYBOARD LISTENERS
+        window.addEventListener('keydown', e => { state.keys[e.key.toLowerCase()] = true; });
+        window.addEventListener('keyup', e => { state.keys[e.key.toLowerCase()] = false; });
+
+        // TOUCH HANDLERS
+        window.addEventListener('touchstart', e => {
+            for (let t of e.changedTouches) {
+                if (t.clientX > width * 0.4 && t.clientX < width * 0.6 && t.clientY > height - 100) {
+                    state.touches['boost'] = true; AudioSys.click(100); continue;
+                }
+                state.touches[t.identifier] = { x: t.clientX, y: t.clientY };
+            }
+        });
+
+        window.addEventListener('touchmove', e => {
+            for (let t of e.changedTouches) {
+                const s = state.touches[t.identifier]; if (!s) continue;
+                if (t.clientX < width / 2) {
+                    const isPortrait = height > width;
+                    const t1X = isPortrait ? width * 0.05 : 60, t2X = isPortrait ? width * 0.12 : 110;
+                    const lY = height - 220;
+                    if (Math.abs(t.clientX - t1X) < 100) state.collective = Math.max(0, Math.min(1, ((lY + 180) - t.clientY) / 360));
+                    else if (Math.abs(t.clientX - t2X) < 100) state.forwardThrust = Math.max(-1, Math.min(1, (lY - t.clientY) / 180));
+                } else {
+                    state.touches['joy'] = true;
+                    const rX = isPortrait ? width * 0.95 : width - 100, rY = height - 200;
+                    const dx = t.clientX - rX, dy = t.clientY - rY;
+                    const d = Math.sqrt(dx * dx + dy * dy);
+                    if (d > 160) { state.yaw = dx / 150; state.roll = 0; state.pitch = 0; }
+                    else { state.roll = dx / 150; state.pitch = dy / 150; state.yaw = 0; }
+                }
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', e => {
+            for (let t of e.changedTouches) {
+                if (state.touches[t.identifier]) delete state.touches[t.identifier];
+            }
+            if (Object.keys(state.touches).length === 0) {
+                state.pitch = 0; state.roll = 0; state.yaw = 0;
+                state.touches['boost'] = false; state.touches['joy'] = false;
+            }
+        });
+
+        window.onload = () => {
+            initWorld(); resize(); setTheme('URBAN');
+            let last = performance.now();
+            function loop(now) {
+                const dt = Math.min((now - last) / 1000, 0.1); last = now;
+                update(dt); drawHUD();
+                renderer.render(scene, camera);
+                requestAnimationFrame(loop);
+            }
+            requestAnimationFrame(loop);
+        };
+        window.addEventListener('resize', resize);
+    </script>
+</body>
+
+</html>
